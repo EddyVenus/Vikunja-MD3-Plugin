@@ -15,35 +15,69 @@ public sealed class VikunjaClient(HttpClient httpClient, VikunjaCredentials cred
 
 	private const int PageSize = 50;
 
-	/// <summary>Open tasks with dated ones first, soonest due first. Sorted here because the server's order for undated tasks is database specific.</summary>
-	public async Task<IReadOnlyList<VikunjaTask>> GetOpenTasksAsync(int limit, CancellationToken cancellationToken)
+	public Task<IReadOnlyList<VikunjaTask>> GetOpenTasksAsync(int limit, CancellationToken cancellationToken)
+		=> GetOpenTasksAsync(projectId: null, limit, cancellationToken);
+
+	/// <summary>
+	/// Open tasks of every project, or of one project or saved filter (a negative id), with dated ones first, soonest due first.
+	/// Sorted here because the server's order for undated tasks is database specific.
+	/// </summary>
+	public async Task<IReadOnlyList<VikunjaTask>> GetOpenTasksAsync(long? projectId, int limit, CancellationToken cancellationToken)
 	{
 		var filter = Uri.EscapeDataString("done = false");
-		var all = new List<VikunjaTask>();
-		// The server may cap per_page below what is asked, so paging follows total_pages rather than the page size.
-		for (var page = 1; all.Count < limit; page++)
+		var path = projectId is { } id ? $"projects/{id.ToString(CultureInfo.InvariantCulture)}/tasks" : "tasks";
+		List<VikunjaTask> all;
+		try
 		{
-			using var message = CreateMessage(HttpMethod.Get, $"tasks?filter={filter}&sort_by=id&order_by=asc&per_page={PageSize}&page={page}");
-			var result = await SendAsync<TaskPage>(message, cancellationToken, notFound: VikunjaFailure.Outdated);
-			if (result is null)
-			{
-				break;
-			}
-
-			var tasks = result.Items ?? throw new VikunjaException(VikunjaFailure.NotVikunja);
-			all.AddRange(tasks);
-			if (tasks.Count == 0 || page >= result.TotalPages)
-			{
-				break;
-			}
+			// Without a project a 404 means there is no API v2; with one it means the project is gone.
+			all = await ReadPagesAsync<VikunjaTask>(
+				$"{path}?filter={filter}&sort_by=id&order_by=asc",
+				limit,
+				projectId is null ? VikunjaFailure.Outdated : VikunjaFailure.SourceGone,
+				cancellationToken);
+		}
+		catch (VikunjaException exception) when (projectId is not null && exception.Reason == VikunjaFailure.Forbidden)
+		{
+			throw new VikunjaException(VikunjaFailure.SourceGone, exception);
 		}
 
+		// A saved filter applies its own query, which may include done tasks.
 		return all
+			.Where(task => !task.Done)
 			.OrderBy(task => task.HasDueDate ? 0 : 1)
 			.ThenBy(task => task.DueDate)
 			.ThenBy(task => task.Id)
 			.Take(limit)
 			.ToList();
+	}
+
+	/// <summary>The projects the user can see, archived ones excluded; saved filters come along with negative ids.</summary>
+	public async Task<IReadOnlyList<VikunjaProject>> GetProjectsAsync(CancellationToken cancellationToken)
+		=> await ReadPagesAsync<VikunjaProject>("projects", int.MaxValue, VikunjaFailure.Outdated, cancellationToken);
+
+	// The server may cap per_page below what is asked, so paging follows total_pages rather than the page size.
+	private async Task<List<T>> ReadPagesAsync<T>(string pathAndQuery, int limit, VikunjaFailure notFound, CancellationToken cancellationToken)
+	{
+		var separator = pathAndQuery.Contains('?', StringComparison.Ordinal) ? '&' : '?';
+		var all = new List<T>();
+		for (var page = 1; all.Count < limit; page++)
+		{
+			using var message = CreateMessage(HttpMethod.Get, $"{pathAndQuery}{separator}per_page={PageSize}&page={page}");
+			var result = await SendAsync<Page<T>>(message, cancellationToken, notFound);
+			if (result is null)
+			{
+				break;
+			}
+
+			var items = result.Items ?? throw new VikunjaException(VikunjaFailure.NotVikunja);
+			all.AddRange(items);
+			if (items.Count == 0 || page >= result.TotalPages)
+			{
+				break;
+			}
+		}
+
+		return all;
 	}
 
 	/// <summary>Returns whether the task is now done; a repeating task stays open and only moves its dates.</summary>
@@ -77,7 +111,7 @@ public sealed class VikunjaClient(HttpClient httpClient, VikunjaCredentials cred
 		using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(baseAddress, "tasks?per_page=1"));
 		message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 		// A success status is not enough: another web app or a login page can answer 200 to any path, so the body must be a task page.
-		if (await SendAsync<TaskPage>(message, cancellationToken) is not { Items: not null })
+		if (await SendAsync<Page<VikunjaTask>>(message, cancellationToken) is not { Items: not null })
 		{
 			throw new VikunjaException(VikunjaFailure.NotVikunja);
 		}
@@ -146,14 +180,16 @@ public sealed class VikunjaClient(HttpClient httpClient, VikunjaCredentials cred
 		response.Dispose();
 		throw new VikunjaException(status switch
 		{
-			HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => VikunjaFailure.Unauthorized,
+			// Vikunja answers 401 both to a bad token and to a token without the permission for the route.
+			HttpStatusCode.Unauthorized => VikunjaFailure.Unauthorized,
+			HttpStatusCode.Forbidden => VikunjaFailure.Forbidden,
 			HttpStatusCode.NotFound => notFound,
 			_ => VikunjaFailure.Rejected,
 		});
 	}
 
-	private sealed record TaskPage(
-		List<VikunjaTask>? Items,
+	private sealed record Page<T>(
+		List<T>? Items,
 		[property: JsonPropertyName("total_pages")] long TotalPages);
 
 	private sealed record InstanceInfo(string? Version);

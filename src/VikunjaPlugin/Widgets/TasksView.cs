@@ -75,6 +75,7 @@ internal static class TasksView
 				Message("unavailable", store, StoreStatus.Unavailable, Strings.Widgets.Unavailable(), layout),
 				Message("unauthorized", store, StoreStatus.Unauthorized, Strings.Errors.Unauthorized(), layout),
 				Message("outdated", store, StoreStatus.Outdated, Strings.Errors.Outdated(VikunjaClient.MinimumVersion.ToString()), layout),
+				Message("source-gone", store, StoreStatus.SourceGone, Strings.Errors.SourceGone(), layout),
 				new UiResponsive
 				{
 					Key = "list",

@@ -27,6 +27,10 @@ Show your open [Vikunja](https://vikunja.io) tasks on a Macro Deck widget and ma
 Each widget draws as many rows as fit its tile: a taller tile shows more tasks, and long titles are cut with an ellipsis.
 Open the widget's settings in Macro Deck to change:
 
+- **Tasks from**: All my tasks (default), one project or one saved filter. Each widget can show a different one, so
+  you can place a "Work" widget next to a "Home" widget. Choosing a project needs the Projects: Read All permission,
+  part of the recommended token (see [Token permissions](#token-permissions)); without it the setting says so and the
+  widget keeps showing all your tasks. Subprojects appear as "Parent / Child" and saved filters are marked.
 - **Text size (%)**: 50 to 200, default 100.
 - **Card size (%)**: 50 to 200, default 100. Scales the padding and spacing of each task card.
 - **Square tiles show**: List (default) or Counter. A square tile (1x1, 2x2...) can show only how many tasks are open; other shapes always show the list.
@@ -35,9 +39,11 @@ When there are more tasks than rows, swipe up for the next page and down for the
 Every list tile shows the page in its header, like "2/4". With one page it shows the open count.
 To fit more rows, lower the text or card size. Swiping needs a touch screen, so a hardware deck cannot change page.
 
-Tasks are the open ones across every project you can access: dated tasks first, soonest due first, then undated ones. Only the
-first 200 open tasks are read and kept, so the counter stops at 200. The list refreshes once a minute.
-A checked task disappears from the tile immediately. A repeating task stays on the list, because Vikunja only moves its
+Tasks are the open ones of the chosen source (by default every project you can access): dated tasks first, soonest due
+first, then undated ones. Only the first 200 open tasks of each source are read and kept, so the counter stops at 200.
+The list refreshes once a minute, with one request per source however many widgets show it. If a chosen project or
+filter is deleted or no longer shared with you, the tile says so.
+A checked task disappears immediately from every tile that shows it. A repeating task stays on the list, because Vikunja only moves its
 dates forward. If Vikunja cannot be reached the last known list stays on screen and the failure is
 logged once per episode.
 
@@ -51,14 +57,31 @@ install the file from there.
 
 ## Setup
 
-1. In Vikunja open Settings, API Tokens and create a token with only these permissions under Tasks: Read All and
-   Update. The plugin needs nothing else. A token made for plugin 1.0.0 also has Read One: it keeps working, and you
-   can remove that permission. An expiry date is optional: when it passes, the tiles show "Vikunja
-   rejected the API token" and you create a new token and enter it again. To cut the plugin's access, delete the token
-   in Vikunja.
+1. In Vikunja open Settings, API Tokens and create a token with the **recommended** permissions, which turn on every
+   feature: Tasks: Read All and Update, and Projects: Read All. The minimum is Tasks: Read All and Update; see
+   [Token permissions](#token-permissions). A token made for an older version keeps working. An expiry date is
+   optional: when it passes, the tiles show "Vikunja rejected the API token" and you create a new token and enter it
+   again. To cut the plugin's access, delete the token in Vikunja.
 2. In Macro Deck add the Vikunja integration and enter the address of your instance (for example
    `https://vikunja.example.com`) and the token. Use `https` unless Vikunja is on your own network. The connection is verified before it is saved.
 3. Add a "Vikunja tasks" widget to a deck.
+
+## Token permissions
+
+The **recommended** token has every permission the current features use. The **minimum** is what the plugin cannot
+run without. A token without a recommended permission keeps working; only the feature that needs it explains what is
+missing.
+
+| Permission in Vikunja | Minimum | Recommended | What it is for |
+| --- | --- | --- | --- |
+| Tasks: Read All | Yes | Yes | Reading your open tasks, of every project or of the project or filter a widget shows |
+| Tasks: Update | Yes | Yes | Marking a task as done from a checklist widget |
+| Projects: Read All | No | Yes | Listing your projects and saved filters in a widget's "Tasks from" setting |
+
+Vikunja tokens cannot be edited: to add a permission, create a new token and use **Reconfigure** on the Vikunja
+integration in Macro Deck.
+
+A token made for plugin 1.0.0 also has Tasks: Read One. It is no longer used and can be left out of a new token.
 
 ## Privacy
 
@@ -69,10 +92,9 @@ sent anywhere else. An `http://` address is accepted for local networks, but the
 ## Limitations
 
 - Only checking is supported. Unchecking, creating and editing tasks are not.
-- The list is shared by all widgets. Per-widget project or filter selection is not available yet.
 - Vikunja behind a login proxy that intercepts API calls (Authelia, Cloudflare Access and similar) is not supported: the
   API must answer requests that carry the token.
-- At most 200 open tasks are read. A hardware deck cannot change page, because it has no swipe.
+- At most 200 open tasks are read per source. A hardware deck cannot change page, because it has no swipe.
 - A plugin installed from a file gets no update notice: watch the repository's Releases (Watch, Custom, Releases) and
   install each new `.macroDeckPlugin` over the old one. Installed from the Store, it updates through the Store.
 - The plugin is maintained by one person: there are no guaranteed response times. A future Macro Deck release may break the plugin until a new version is published.

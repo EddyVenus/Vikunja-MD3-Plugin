@@ -15,6 +15,7 @@ public sealed class LiveVikunjaTests
 	private Uri _apiAddress = null!;
 	private string _token = null!;
 	private long _taskId;
+	private long _projectId;
 
 	[OneTimeSetUp]
 	public void ReadEnvironment()
@@ -22,7 +23,8 @@ public sealed class LiveVikunjaTests
 		var url = Environment.GetEnvironmentVariable("VIKUNJA_LIVE_URL");
 		var token = Environment.GetEnvironmentVariable("VIKUNJA_LIVE_TOKEN");
 		var taskId = Environment.GetEnvironmentVariable("VIKUNJA_LIVE_TASK_ID");
-		if (url is null || token is null || taskId is null)
+		var projectId = Environment.GetEnvironmentVariable("VIKUNJA_LIVE_PROJECT_ID");
+		if (url is null || token is null || taskId is null || projectId is null)
 		{
 			Assert.Ignore("No live Vikunja configured.");
 		}
@@ -30,6 +32,7 @@ public sealed class LiveVikunjaTests
 		_apiAddress = VikunjaConfigFlow.ToApiAddress(url)!;
 		_token = token;
 		_taskId = long.Parse(taskId, System.Globalization.CultureInfo.InvariantCulture);
+		_projectId = long.Parse(projectId, System.Globalization.CultureInfo.InvariantCulture);
 	}
 
 	private VikunjaClient Client()
@@ -53,6 +56,24 @@ public sealed class LiveVikunjaTests
 		var tasks = await Client().GetOpenTasksAsync(200, CancellationToken.None);
 
 		Assert.That(tasks.Select(t => t.Id), Does.Contain(_taskId));
+	}
+
+	[Test]
+	[Order(2)]
+	public async Task The_seeded_task_is_listed_in_its_project_with_only_the_tasks_permission()
+	{
+		var tasks = await Client().GetOpenTasksAsync(_projectId, 200, CancellationToken.None);
+
+		Assert.That(tasks.Select(t => t.Id), Does.Contain(_taskId));
+	}
+
+	[Test]
+	[Order(2)]
+	public void Listing_projects_needs_its_own_permission_and_answers_401_without_it()
+	{
+		var failure = Assert.ThrowsAsync<VikunjaException>(() => Client().GetProjectsAsync(CancellationToken.None));
+
+		Assert.That(failure!.Reason, Is.EqualTo(VikunjaFailure.Unauthorized));
 	}
 
 	[Test]

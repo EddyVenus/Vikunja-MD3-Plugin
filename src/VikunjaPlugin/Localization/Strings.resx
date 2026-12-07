@@ -47,7 +47,7 @@
     <value>Enter the address of your Vikunja instance and an API token. Use https unless Vikunja is on your own network.</value>
   </data>
   <data name="ConfigFlow.TokenInstruction" xml:space="preserve">
-    <value>In Vikunja go to Settings, API Tokens and create a token with only these permissions under Tasks: Read All and Update.</value>
+    <value>In Vikunja go to Settings, API Tokens and create a token with the recommended permissions: Tasks: Read All and Update, and Projects: Read All. The minimum is Tasks: Read All and Update; without Projects: Read All a widget cannot choose a project or saved filter.</value>
   </data>
   <data name="ConfigFlow.UnknownStep" xml:space="preserve">
     <value>Unknown configuration step.</value>
@@ -76,8 +76,33 @@
   <data name="Errors.Outdated" xml:space="preserve">
     <value>This Vikunja is too old. The plugin needs Vikunja {minimum} or newer.</value>
   </data>
+  <data name="Errors.Forbidden" xml:space="preserve">
+    <value>Vikunja does not allow this for your account.</value>
+  </data>
+  <data name="Errors.SourceGone" xml:space="preserve">
+    <value>This project or filter is no longer available in Vikunja.</value>
+  </data>
   <data name="Errors.Rejected" xml:space="preserve">
     <value>Vikunja refused the request.</value>
+  </data>
+  <data name="Config.Source.Label" xml:space="preserve">
+    <value>Tasks from</value>
+  </data>
+  <data name="Config.Source.Description" xml:space="preserve">
+    <value>Which open tasks this widget lists. Saved filters are marked.</value>
+  </data>
+  <data name="Config.Source.All" xml:space="preserve">
+    <value>All my tasks</value>
+  </data>
+  <data name="Config.Source.FilterBadge" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="Config.Source.NeedsPermission" xml:space="preserve">
+    <value>Could not list your projects. To choose one, create a token that also has Projects: Read All and use Reconfigure.</value>
+  </data>
+  <data name="Config.Source.Unknown" xml:space="preserve">
+    <value>Project {id}</value>
+    <comment>Shown for a saved choice that is not in the list, for example a deleted project.</comment>
   </data>
   <data name="Config.FontSize.Label" xml:space="preserve">
     <value>Text size (%)</value>

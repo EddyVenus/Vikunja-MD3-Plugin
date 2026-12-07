@@ -34,4 +34,5 @@ token=$(curl -sS --fail-with-body -X PUT "$api/tokens" "${auth[@]}" \
 	echo "VIKUNJA_LIVE_TOKEN=$token"
 	echo "VIKUNJA_LIVE_JWT=$jwt"
 	echo "VIKUNJA_LIVE_TASK_ID=$task"
+	echo "VIKUNJA_LIVE_PROJECT_ID=$project"
 } >> "$GITHUB_ENV"

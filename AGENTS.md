@@ -20,7 +20,8 @@ src/VikunjaPlugin/
   PluginIntegration.cs   config flow, the two widget types and the UI provider
   Api/                   typed Vikunja client, credentials holder, failure type
   ConfigFlow/            instance address and API token step
-  Widgets/               TaskStore (polling), TasksView (the tile tree), TasksSession
+  Widgets/               TaskStores (one polled TaskStore per source in use), TaskSource, TasksView (the tile
+                         tree), TasksSession, TasksConfigView (settings and the source picker)
   Localization/Strings.resx   default-culture strings; Strings.<tag>.resx per language
   Assets/icon.svg        the icon the manifest declares
 tests/VikunjaPlugin.Tests/

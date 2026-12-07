@@ -15,11 +15,14 @@ internal sealed class TasksSession : IUiSession
 	/// <summary>Whether pressing a task completes it; false for read-only widgets and the editor preview.</summary>
 	internal bool Checkable { get; }
 	private readonly TaskStore _store;
+	private readonly IDisposable? _lease;
 	private IUiEventOrigin? _origin;
 
-	public TasksSession(UiSurface surface, TaskStore store, WidgetSettings settings, bool checkable)
+	/// <param name="lease">Released with the session, so a source no tile shows any more stops being polled.</param>
+	public TasksSession(UiSurface surface, TaskStore store, WidgetSettings settings, bool checkable, IDisposable? lease = null)
 	{
 		_store = store;
+		_lease = lease;
 		Checkable = checkable;
 		_view = new UiView(surface, TasksView.Build(store, settings, checkable ? CompleteAsync : null));
 		_view.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
@@ -58,6 +61,7 @@ internal sealed class TasksSession : IUiSession
 	public ValueTask DisposeAsync()
 	{
 		_view.Dispose();
+		_lease?.Dispose();
 		return ValueTask.CompletedTask;
 	}
 

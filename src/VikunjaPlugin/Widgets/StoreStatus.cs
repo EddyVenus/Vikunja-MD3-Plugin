@@ -8,4 +8,5 @@ public enum StoreStatus
 	Unavailable,
 	Unauthorized,
 	Outdated,
+	SourceGone,
 }
