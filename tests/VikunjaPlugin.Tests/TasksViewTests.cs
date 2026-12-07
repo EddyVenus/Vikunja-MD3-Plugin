@@ -99,14 +99,65 @@ public sealed class TasksViewTests
 		Assert.That(layout.RowsThatFit(2.5, header: true), Is.LessThanOrEqualTo(layout.RowsThatFit(2.5)));
 	}
 
+	[TestCase(-1, "#6b7078")]
 	[TestCase(0, "#6b7078")]
 	[TestCase(1, "#51cf66")]
-	[TestCase(2, "#ffa94d")]
-	[TestCase(3, "#ff5a5f")]
-	[TestCase(5, "#ff5a5f")]
-	public void Priority_picks_a_color(int priority, string color)
+	[TestCase(2, "#ffe066")]
+	[TestCase(3, "#fd7e14")]
+	[TestCase(4, "#ff3b30")]
+	[TestCase(5, "#ff3b30")]
+	public void Priority_picks_gray_green_yellow_orange_then_red_for_urgent_and_do_now(int priority, string color)
 	{
 		Assert.That(TaskLabels.PriorityColor(priority), Is.EqualTo(color));
+	}
+
+	[Test]
+	public void Priority_order_puts_overdue_first_then_do_now_down_to_low_and_unset_last()
+	{
+		var today = new DateOnly(2026, 12, 6);
+		var yesterday = new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
+		var lastWeek = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+		var tomorrow = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+		// Store order: dated first by due date, then undated by id, as the client returns them.
+		VikunjaTask[] tasks =
+		[
+			new(1, "Overdue low", false, lastWeek, 1),
+			new(2, "Overdue unset", false, yesterday, 0),
+			new(3, "Tomorrow medium", false, tomorrow, 2),
+			new(4, "Unset", false),
+			new(5, "Do now", false, Priority: 5),
+			new(6, "Medium", false, Priority: 2),
+			new(7, "Urgent", false, Priority: 4),
+		];
+
+		var ordered = TaskLabels.ByPriority(tasks, today).Select(task => task.Id);
+
+		Assert.That(ordered, Is.EqualTo(PriorityOrder));
+	}
+
+	private static readonly long[] PriorityOrder = [1, 2, 5, 7, 3, 6, 4];
+
+	[Test]
+	public void A_priority_widget_draws_rows_in_priority_order()
+	{
+		var store = new FakeVikunja().CreateStore(out _);
+		store.Tasks.Value = [new VikunjaTask(1, "Plain", false), new VikunjaTask(2, "Urgent", false, Priority: 4)];
+
+		var host = UiTestHost.Render(TasksView.Build(store, WidgetSettings.Default with { ByPriority = true }, onCheck: null));
+
+		var description = host.Describe();
+		Assert.That(description.IndexOf("Urgent", StringComparison.Ordinal), Is.LessThan(description.IndexOf("Plain", StringComparison.Ordinal)));
+	}
+
+	[TestCase("""{"order":"priority"}""", true)]
+	[TestCase("""{"order":"due"}""", false)]
+	[TestCase("""{"order":3}""", false)]
+	[TestCase("""{}""", false)]
+	public void Widgets_keep_the_due_date_order_unless_priority_is_chosen(string json, bool byPriority)
+	{
+		using var document = System.Text.Json.JsonDocument.Parse(json);
+
+		Assert.That(WidgetSettings.Read(document.RootElement).ByPriority, Is.EqualTo(byPriority));
 	}
 
 	[Test]

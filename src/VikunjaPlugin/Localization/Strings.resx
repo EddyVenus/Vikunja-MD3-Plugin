@@ -104,6 +104,18 @@
     <value>Project {id}</value>
     <comment>Shown for a saved choice that is not in the list, for example a deleted project.</comment>
   </data>
+  <data name="Config.Order.Label" xml:space="preserve">
+    <value>Order</value>
+  </data>
+  <data name="Config.Order.Description" xml:space="preserve">
+    <value>Due date: dated tasks first, soonest first. Priority: overdue tasks first, then from Do now down to Low, tasks without priority last.</value>
+  </data>
+  <data name="Config.Order.DueDate" xml:space="preserve">
+    <value>Due date</value>
+  </data>
+  <data name="Config.Order.Priority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
   <data name="Config.FontSize.Label" xml:space="preserve">
     <value>Text size (%)</value>
   </data>

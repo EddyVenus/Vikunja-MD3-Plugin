@@ -15,12 +15,16 @@ follow [Semantic Versioning](https://semver.org/). A change that breaks existing
   still read with Tasks: Read All.
 - Setup and the README now give a recommended token with every permission the features use, next to the minimum.
 - A tile whose project or filter was deleted or is no longer shared says so.
+- An "Order" widget setting: Due date (the default, as before) or Priority, which lists overdue tasks first, then from
+  Do now down to Low, with tasks without a priority last.
 
 ### Changed
 
 - Widgets showing the same project or filter share one request per minute, and a checked task leaves every tile that
   shows it.
 - A Vikunja answer "not allowed" (403) is no longer reported as a rejected token.
+- The priority dot in read-only widgets now tells every level apart: red for Do now and Urgent, orange for High, yellow
+  for Medium, green for Low and gray without a priority. High used to be red and Medium orange.
 
 ## [2.0.0] - 2026-11-22
 

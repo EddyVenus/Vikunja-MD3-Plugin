@@ -21,6 +21,7 @@ internal static class TasksConfigView
 		var fontSize = new UiState<double>(WidgetSettings.ReadPercent(data, "fontSize"));
 		var cardSize = new UiState<double>(WidgetSettings.ReadPercent(data, "cardSize"));
 		var squareDisplay = new UiState<string>(WidgetSettings.ReadSquareDisplay(data));
+		var order = new UiState<string>(WidgetSettings.ReadOrder(data));
 
 		return new UiWidgetConfiguration
 		{
@@ -38,6 +39,19 @@ internal static class TasksConfigView
 						Searchable = UiValue.Of(true),
 						Binding = Bind.To(source),
 						OptionsState = sourceOptions,
+					},
+					new UiChoiceInput
+					{
+						Key = WidgetSettings.OrderKey,
+						Label = Strings.Config.Order.Label(),
+						Description = Strings.Config.Order.Description(),
+						Segmented = UiValue.Of(true),
+						Options = UiValue.Of<IReadOnlyList<UiOption>>(
+						[
+							new UiOption { Value = WidgetSettings.DueValue, Label = Strings.Config.Order.DueDate() },
+							new UiOption { Value = WidgetSettings.PriorityValue, Label = Strings.Config.Order.Priority() },
+						]),
+						Binding = Bind.To(order),
 					},
 					Percent("fontSize", Strings.Config.FontSize.Label(), Strings.Config.FontSize.Description(), fontSize),
 					Percent("cardSize", Strings.Config.CardSize.Label(), Strings.Config.CardSize.Description(), cardSize),

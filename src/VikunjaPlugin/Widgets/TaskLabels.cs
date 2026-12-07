@@ -9,14 +9,26 @@ internal static class TaskLabels
 {
 	internal const string LateColor = "#ff5a5f";
 
-	// Vikunja priorities: 0 unset, 1 low, 2 medium, 3 high, 4 urgent, 5 do now.
+	// Vikunja priorities: 0 unset, 1 low, 2 medium, 3 high, 4 urgent, 5 do now. Picked with the author on a dark tile at dot
+	// size so that high stays apart from both medium and urgent; the overdue label keeps its own softer red.
 	internal static string PriorityColor(int priority) => priority switch
 	{
 		<= 0 => "#6b7078",
 		1 => "#51cf66",
-		2 => "#ffa94d",
-		_ => LateColor,
+		2 => "#ffe066",
+		3 => "#fd7e14",
+		_ => "#ff3b30",
 	};
+
+	/// <summary>
+	/// Overdue tasks first, oldest due date first, then the rest by priority from "do now" down, unset last.
+	/// The input is already in due date order and the sort is stable, so ties keep that order.
+	/// </summary>
+	internal static IReadOnlyList<VikunjaTask> ByPriority(IReadOnlyList<VikunjaTask> tasks, DateOnly today)
+		=> tasks
+			.OrderBy(task => IsOverdue(task, today) ? 0 : 1)
+			.ThenByDescending(task => IsOverdue(task, today) ? 0 : Math.Max(task.Priority, 0))
+			.ToList();
 
 	internal static bool IsOverdue(VikunjaTask task, DateOnly today) => task.HasDueDate && LocalDay(task.DueDate!.Value) < today;
 

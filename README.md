@@ -31,6 +31,8 @@ Open the widget's settings in Macro Deck to change:
   you can place a "Work" widget next to a "Home" widget. Choosing a project needs the Projects: Read All permission,
   part of the recommended token (see [Token permissions](#token-permissions)); without it the setting says so and the
   widget keeps showing all your tasks. Subprojects appear as "Parent / Child" and saved filters are marked.
+- **Order**: Due date (default) or Priority. Due date lists dated tasks first, soonest first, then undated ones.
+  Priority lists overdue tasks first, then from Do now down to Low, with tasks without a priority last.
 - **Text size (%)**: 50 to 200, default 100.
 - **Card size (%)**: 50 to 200, default 100. Scales the padding and spacing of each task card.
 - **Square tiles show**: List (default) or Counter. A square tile (1x1, 2x2...) can show only how many tasks are open; other shapes always show the list.
@@ -39,8 +41,7 @@ When there are more tasks than rows, swipe up for the next page and down for the
 Every list tile shows the page in its header, like "2/4". With one page it shows the open count.
 To fit more rows, lower the text or card size. Swiping needs a touch screen, so a hardware deck cannot change page.
 
-Tasks are the open ones of the chosen source (by default every project you can access): dated tasks first, soonest due
-first, then undated ones. Only the first 200 open tasks of each source are read and kept, so the counter stops at 200.
+Tasks are the open ones of the chosen source (by default every project you can access), in the chosen order. Only the first 200 open tasks of each source are read and kept, so the counter stops at 200.
 The list refreshes once a minute, with one request per source however many widgets show it. If a chosen project or
 filter is deleted or no longer shared with you, the tile says so.
 A checked task disappears immediately from every tile that shows it. A repeating task stays on the list, because Vikunja only moves its
