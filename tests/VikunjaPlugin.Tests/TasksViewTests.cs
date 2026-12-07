@@ -115,9 +115,10 @@ public sealed class TasksViewTests
 	public void Priority_order_puts_overdue_first_then_do_now_down_to_low_and_unset_last()
 	{
 		var today = new DateOnly(2026, 12, 6);
-		var yesterday = new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
-		var lastWeek = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
-		var tomorrow = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+		// Local noon, because overdue is decided on the local day; UTC noon is already the next day east of UTC+12.
+		var yesterday = new DateTimeOffset(new DateTime(2026, 12, 5, 12, 0, 0, DateTimeKind.Local));
+		var lastWeek = new DateTimeOffset(new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Local));
+		var tomorrow = new DateTimeOffset(new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Local));
 		// Store order: dated first by due date, then undated by id, as the client returns them.
 		VikunjaTask[] tasks =
 		[

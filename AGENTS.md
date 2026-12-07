@@ -310,9 +310,9 @@ dotnet test
 ```
 
 The `Live` test category runs against a real Vikunja and is skipped locally. CI's `live` job starts the Vikunja
-image, seeds it with `.github/scripts/seed-vikunja.sh` (a user, a task and a token with only the documented
-permissions) and runs them. Its matrix must hold `VikunjaClient.MinimumVersion` and `latest`: when the minimum moves,
-change both together, and when the documented token permissions change, change the seed script too.
+image, seeds it with `.github/scripts/seed-vikunja.sh` (a user, a project, a task, a saved filter, a token with the
+minimum permissions and one with the recommended permissions) and runs them. Its matrix must hold `VikunjaClient.MinimumVersion` and `latest`: when the minimum moves,
+change both together, and when the minimum or recommended token permissions change, change the seed script too.
 
 For an interactive verification, start the installed Macro Deck desktop app and debug the plugin with
 the **Macro Deck - Real Host** `.NET` launch profile. Keep the profile secret-free; supply a first-run

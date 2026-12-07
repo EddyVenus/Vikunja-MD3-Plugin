@@ -6,7 +6,8 @@ namespace VikunjaPlugin.Widgets;
 
 /// <summary>
 /// One <see cref="TaskStore"/> per source that an open widget shows, refreshed together once a minute, so two widgets on the
-/// same project share one request. A store lives while at least one widget holds a lease on it.
+/// same project share one request. A store whose last widget closed is kept until the next poll, so a widget that comes
+/// straight back (a page switch) keeps its list instead of loading again.
 /// </summary>
 public sealed class TaskStores(VikunjaClient client, ILogger logger) : BackgroundService
 {
@@ -38,7 +39,13 @@ public sealed class TaskStores(VikunjaClient client, ILogger logger) : Backgroun
 	/// <summary>Drops every source's tasks after a configuration change and refreshes them all at once.</summary>
 	public void Reset()
 	{
-		foreach (var store in Snapshot())
+		List<TaskStore> stores;
+		lock (_lock)
+		{
+			stores = _entries.Values.Select(entry => entry.Store).ToList();
+		}
+
+		foreach (var store in stores)
 		{
 			store.Reset();
 		}
@@ -50,22 +57,47 @@ public sealed class TaskStores(VikunjaClient client, ILogger logger) : Backgroun
 	{
 		while (!stoppingToken.IsCancellationRequested)
 		{
+			Prune();
 			await Task.WhenAll(Snapshot().Select(store => store.RefreshAsync(stoppingToken)));
 			await _wake.WaitAsync(_pollInterval, stoppingToken);
+			// Wakes asked for while refreshing are served by the next round, not by one extra round each.
+			while (_wake.Wait(0, CancellationToken.None))
+			{
+			}
 		}
 	}
 
+	/// <summary>The stores at least one open widget shows.</summary>
 	internal IReadOnlyList<TaskStore> Snapshot()
 	{
 		lock (_lock)
 		{
-			return _entries.Values.Select(entry => entry.Store).ToList();
+			return _entries.Values.Where(entry => entry.Users > 0).Select(entry => entry.Store).ToList();
+		}
+	}
+
+	/// <summary>Forgets the sources no widget has shown since the last poll.</summary>
+	internal void Prune()
+	{
+		lock (_lock)
+		{
+			foreach (var source in _entries.Where(pair => pair.Value.Users == 0).Select(pair => pair.Key).ToList())
+			{
+				_entries.Remove(source);
+			}
 		}
 	}
 
 	private void ForgetElsewhere(TaskStore origin, long taskId)
 	{
-		foreach (var store in Snapshot())
+		List<TaskStore> stores;
+		lock (_lock)
+		{
+			// Includes stores kept after their last widget closed, so a widget that comes back does not show the task again.
+			stores = _entries.Values.Select(entry => entry.Store).ToList();
+		}
+
+		foreach (var store in stores)
 		{
 			if (store != origin)
 			{
@@ -78,9 +110,9 @@ public sealed class TaskStores(VikunjaClient client, ILogger logger) : Backgroun
 	{
 		lock (_lock)
 		{
-			if (_entries.TryGetValue(source, out var entry) && --entry.Users == 0)
+			if (_entries.TryGetValue(source, out var entry) && entry.Users > 0)
 			{
-				_entries.Remove(source);
+				entry.Users--;
 			}
 		}
 	}

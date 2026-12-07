@@ -170,6 +170,72 @@ public sealed class WidgetSourceTests
 		Assert.That(fake.Requests[0].Path, Does.StartWith("/api/v2/projects?per_page="));
 	}
 
+	[Test]
+	public async Task Saved_filters_repeated_on_every_page_are_listed_once()
+	{
+		var fake = new FakeVikunja
+		{
+			Respond = (_, path) => FakeVikunja.Tasks(
+				path.Contains("page=1", StringComparison.Ordinal)
+					? """[{"id":1,"title":"A"},{"id":-2,"title":"My filter"}]"""
+					: """[{"id":2,"title":"B"},{"id":-2,"title":"My filter"}]""",
+				totalPages: 2),
+		};
+
+		var projects = await Client(fake).GetProjectsAsync(CancellationToken.None);
+
+		Assert.That(projects.Select(project => project.Id), Is.EqualTo(OneFilterTwo));
+		Assert.DoesNotThrow(() => TasksConfigView.ProjectOptions(projects).ToList());
+	}
+
+	[Test]
+	public async Task Done_tasks_a_saved_filter_returns_do_not_use_up_the_limit()
+	{
+		var fake = new FakeVikunja
+		{
+			Respond = (_, path) => FakeVikunja.Tasks(
+				path.Contains("page=1", StringComparison.Ordinal)
+					? """[{"id":1,"title":"Old","done":true},{"id":2,"title":"Old","done":true},{"id":3,"title":"Old","done":true}]"""
+					: """[{"id":4,"title":"Open"},{"id":5,"title":"Open"}]""",
+				totalPages: 2),
+		};
+
+		var tasks = await Client(fake).GetOpenTasksAsync(projectId: -3, limit: 3, CancellationToken.None);
+
+		Assert.That(tasks.Select(task => task.Id), Is.EqualTo(FourAndFive));
+	}
+
+	[Test]
+	public async Task A_saved_filter_that_is_gone_is_named_by_its_own_id()
+	{
+		var fake = new FakeVikunja { Respond = (_, _) => FakeVikunja.Tasks("[]") };
+		var hint = new UiState<LocalizedText>(Strings.Config.Source.Description());
+
+		var options = await TasksConfigView.SourceOptionsAsync(Client(fake), "-3", hint, CancellationToken.None);
+
+		Assert.That(options.Single(option => option.Value == "-3").Label, Is.EqualTo((LocalizedText)Strings.Config.Source.UnknownFilter("2")));
+	}
+
+	[Test]
+	public void A_closed_source_keeps_its_list_until_the_next_poll()
+	{
+		var stores = new TaskStores(Client(new FakeVikunja()), Serilog.Core.Logger.None);
+		var first = stores.Acquire(new TaskSource(12));
+		first.Store.Tasks.Value = [new VikunjaTask(1, "Kept", false)];
+		first.Dispose();
+
+		using var again = stores.Acquire(new TaskSource(12));
+		Assert.That(again.Store, Is.SameAs(first.Store));
+		Assert.That(again.Store.Tasks.Peek(), Has.Count.EqualTo(1));
+
+		again.Dispose();
+		stores.Prune();
+		using var fresh = stores.Acquire(new TaskSource(12));
+		Assert.That(fresh.Store, Is.Not.SameAs(first.Store));
+	}
+
+	private static readonly long[] OneFilterTwo = [1, -2, 2];
+	private static readonly long[] FourAndFive = [4, 5];
 	private static readonly long[] OnlyFirst = [1];
 	private static readonly long[] OnlyFive = [5];
 	private static readonly long[] OneAndTwo = [1, 2];

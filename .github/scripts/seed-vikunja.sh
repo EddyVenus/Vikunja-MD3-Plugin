@@ -28,6 +28,10 @@ task=$(curl -sS --fail-with-body -X PUT "$api/projects/$project/tasks" "${auth[@
 token=$(curl -sS --fail-with-body -X PUT "$api/tokens" "${auth[@]}" \
 	-d '{"title":"plugin","expires_at":"2099-01-01T00:00:00Z","permissions":{"tasks":["read_all","update"]}}' | jq -r .token)
 
+# A saved filter shows up in GET /projects as a pseudo project with the id -filterId - 1.
+filter=$(curl -sS --fail-with-body -X PUT "$api/filters" "${auth[@]}" 	-d '{"title":"Live filter","filters":{"filter":"done = false"}}' | jq -r .id)
+recommended=$(curl -sS --fail-with-body -X PUT "$api/tokens" "${auth[@]}" 	-d '{"title":"plugin-recommended","expires_at":"2099-01-01T00:00:00Z","permissions":{"tasks":["read_all","update"],"projects":["read_all"]}}' | jq -r .token)
+
 # The session JWT lets the test read the task back with full rights to check what the PATCH left alone.
 {
 	echo "VIKUNJA_LIVE_URL=$base"
@@ -35,4 +39,6 @@ token=$(curl -sS --fail-with-body -X PUT "$api/tokens" "${auth[@]}" \
 	echo "VIKUNJA_LIVE_JWT=$jwt"
 	echo "VIKUNJA_LIVE_TASK_ID=$task"
 	echo "VIKUNJA_LIVE_PROJECT_ID=$project"
+	echo "VIKUNJA_LIVE_FILTER_PROJECT_ID=$((-filter - 1))"
+	echo "VIKUNJA_LIVE_RECOMMENDED_TOKEN=$recommended"
 } >> "$GITHUB_ENV"

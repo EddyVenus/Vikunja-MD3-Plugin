@@ -104,6 +104,10 @@
     <value>Project {id}</value>
     <comment>Shown for a saved choice that is not in the list, for example a deleted project.</comment>
   </data>
+  <data name="Config.Source.UnknownFilter" xml:space="preserve">
+    <value>Filter {id}</value>
+    <comment>Shown for a saved filter that is no longer in the list, with the filter's own id.</comment>
+  </data>
   <data name="Config.Order.Label" xml:space="preserve">
     <value>Order</value>
   </data>

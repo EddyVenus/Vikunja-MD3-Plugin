@@ -95,10 +95,13 @@
     <value>Filtro</value>
   </data>
   <data name="Config.Source.NeedsPermission" xml:space="preserve">
-    <value>No se pudieron listar tus proyectos. Para elegir uno, crea un token que también tenga Projects: Read All y usa Reconfigure.</value>
+    <value>No se pudieron listar tus proyectos. Para elegir uno, crea un token que también tenga Projects: Read All y usa Reconfigurar.</value>
   </data>
   <data name="Config.Source.Unknown" xml:space="preserve">
     <value>Proyecto {id}</value>
+  </data>
+  <data name="Config.Source.UnknownFilter" xml:space="preserve">
+    <value>Filtro {id}</value>
   </data>
   <data name="Config.Order.Label" xml:space="preserve">
     <value>Orden</value>

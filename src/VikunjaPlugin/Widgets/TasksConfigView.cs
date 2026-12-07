@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using MacroDeck.Localization;
 using MacroDeck.Ui.Config;
@@ -92,9 +93,13 @@ internal static class TasksConfigView
 			hint.Value = exception.Reason == VikunjaFailure.Unauthorized ? Strings.Config.Source.NeedsPermission() : exception.UserMessage;
 		}
 
-		if (options.TrueForAll(option => option.Value != current))
+		if (options.TrueForAll(option => option.Value != current) && TaskSource.Parse(current).ProjectId is { } missingId)
 		{
-			options.Add(new UiOption { Value = current, Label = Strings.Config.Source.Unknown(current) });
+			// A saved filter's pseudo project id is -filterId - 1; the user knows the filter by its own id.
+			var label = missingId < -1
+				? Strings.Config.Source.UnknownFilter((-missingId - 1).ToString(CultureInfo.InvariantCulture))
+				: Strings.Config.Source.Unknown(current);
+			options.Add(new UiOption { Value = current, Label = label });
 		}
 
 		return options;

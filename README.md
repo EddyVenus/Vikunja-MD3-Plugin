@@ -90,7 +90,8 @@ A token made for plugin 1.0.0 also has Tasks: Read One. It is no longer used and
 ## Privacy
 
 The plugin only talks to the Vikunja instance you configure. It sends the API token as a bearer header and reads and
-updates your tasks there. The token is stored in Macro Deck's encrypted secret store and is never logged. Nothing is
+updates your tasks there. When you open a widget's settings it also reads the names of your projects and saved filters,
+to list them under "Tasks from"; they are not stored. The token is stored in Macro Deck's encrypted secret store and is never logged. Nothing is
 sent anywhere else. An `http://` address is accepted for local networks, but then the token travels unencrypted.
 
 ## Limitations

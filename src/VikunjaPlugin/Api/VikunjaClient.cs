@@ -30,20 +30,20 @@ public sealed class VikunjaClient(HttpClient httpClient, VikunjaCredentials cred
 		try
 		{
 			// Without a project a 404 means there is no API v2; with one it means the project is gone.
+			// A saved filter applies its own query, which may include done tasks, so only open ones count toward the limit.
 			all = await ReadPagesAsync<VikunjaTask>(
 				$"{path}?filter={filter}&sort_by=id&order_by=asc",
 				limit,
 				projectId is null ? VikunjaFailure.Outdated : VikunjaFailure.SourceGone,
-				cancellationToken);
+				cancellationToken,
+				keep: task => !task.Done);
 		}
 		catch (VikunjaException exception) when (projectId is not null && exception.Reason == VikunjaFailure.Forbidden)
 		{
 			throw new VikunjaException(VikunjaFailure.SourceGone, exception);
 		}
 
-		// A saved filter applies its own query, which may include done tasks.
 		return all
-			.Where(task => !task.Done)
 			.OrderBy(task => task.HasDueDate ? 0 : 1)
 			.ThenBy(task => task.DueDate)
 			.ThenBy(task => task.Id)
@@ -53,10 +53,19 @@ public sealed class VikunjaClient(HttpClient httpClient, VikunjaCredentials cred
 
 	/// <summary>The projects the user can see, archived ones excluded; saved filters come along with negative ids.</summary>
 	public async Task<IReadOnlyList<VikunjaProject>> GetProjectsAsync(CancellationToken cancellationToken)
-		=> await ReadPagesAsync<VikunjaProject>("projects", int.MaxValue, VikunjaFailure.Outdated, cancellationToken);
+	{
+		var projects = await ReadPagesAsync<VikunjaProject>("projects", int.MaxValue, VikunjaFailure.Outdated, cancellationToken);
+		// Vikunja appends the saved filter pseudo projects to every page, so with more than one page they repeat.
+		return projects.DistinctBy(project => project.Id).ToList();
+	}
 
 	// The server may cap per_page below what is asked, so paging follows total_pages rather than the page size.
-	private async Task<List<T>> ReadPagesAsync<T>(string pathAndQuery, int limit, VikunjaFailure notFound, CancellationToken cancellationToken)
+	private async Task<List<T>> ReadPagesAsync<T>(
+		string pathAndQuery,
+		int limit,
+		VikunjaFailure notFound,
+		CancellationToken cancellationToken,
+		Func<T, bool>? keep = null)
 	{
 		var separator = pathAndQuery.Contains('?', StringComparison.Ordinal) ? '&' : '?';
 		var all = new List<T>();
@@ -70,7 +79,7 @@ public sealed class VikunjaClient(HttpClient httpClient, VikunjaCredentials cred
 			}
 
 			var items = result.Items ?? throw new VikunjaException(VikunjaFailure.NotVikunja);
-			all.AddRange(items);
+			all.AddRange(keep is null ? items : items.Where(keep));
 			if (items.Count == 0 || page >= result.TotalPages)
 			{
 				break;
