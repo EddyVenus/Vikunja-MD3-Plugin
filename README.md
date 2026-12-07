@@ -17,6 +17,9 @@ Show your open [Vikunja](https://vikunja.io) tasks on a Macro Deck widget and ma
   Vikunja's API v2. For an older Vikunja, update Vikunja or stay on plugin 1.0.0.
 - The computer that runs Macro Deck must be able to reach your Vikunja address.
 
+The plugin speaks English and Spanish and follows the language set in Macro Deck. Vikunja's own names, such as the
+token permissions, stay in English as Vikunja shows them.
+
 ## Widgets
 
 | Widget | Behavior |

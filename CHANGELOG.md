@@ -15,6 +15,7 @@ follow [Semantic Versioning](https://semver.org/). A change that breaks existing
   still read with Tasks: Read All.
 - Setup and the README now give a recommended token with every permission the features use, next to the minimum.
 - A tile whose project or filter was deleted or is no longer shared says so.
+- Spanish translation. The plugin follows the language set in Macro Deck.
 - An "Order" widget setting: Due date (the default, as before) or Priority, which lists overdue tasks first, then from
   Do now down to Low, with tasks without a priority last.
 

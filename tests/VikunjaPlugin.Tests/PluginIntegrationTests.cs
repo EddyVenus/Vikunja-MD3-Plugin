@@ -196,4 +196,20 @@ public sealed class LocalizationTests
 			Assert.That(text, Is.Not.Empty);
 		}
 	}
+
+	[Test]
+	public void Spanish_translates_every_key_and_keeps_its_placeholders()
+	{
+		Assert.That(Strings.LocalizationCatalog.Cultures, Does.Contain("es"));
+		foreach (var key in Strings.LocalizationCatalog.KeysOf("en"))
+		{
+			Assert.That(Strings.LocalizationCatalog.TryGetTemplate("es", key, out var spanish), Is.True, key);
+			Strings.LocalizationCatalog.TryGetTemplate("en", key, out var english);
+			Assert.That(spanish, Is.Not.EqualTo(english).Or.Length.LessThan(6), key);
+			foreach (System.Text.RegularExpressions.Match placeholder in System.Text.RegularExpressions.Regex.Matches(english!, @"\{\w+\}"))
+			{
+				Assert.That(spanish, Does.Contain(placeholder.Value), key);
+			}
+		}
+	}
 }
