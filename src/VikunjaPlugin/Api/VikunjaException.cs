@@ -11,6 +11,8 @@ public enum VikunjaFailure
 	Rejected,
 	NotVikunja,
 	Outdated,
+	Forbidden,
+	SourceGone,
 }
 
 public sealed class VikunjaException(VikunjaFailure reason, Exception? inner = null)
@@ -26,6 +28,8 @@ public sealed class VikunjaException(VikunjaFailure reason, Exception? inner = n
 		VikunjaFailure.Timeout => Strings.Errors.Timeout(),
 		VikunjaFailure.NotVikunja => Strings.Errors.NotVikunja(),
 		VikunjaFailure.Outdated => Strings.Errors.Outdated(VikunjaClient.MinimumVersion.ToString()),
+		VikunjaFailure.Forbidden => Strings.Errors.Forbidden(),
+		VikunjaFailure.SourceGone => Strings.Errors.SourceGone(),
 		_ => Strings.Errors.Rejected(),
 	};
 }

@@ -47,7 +47,7 @@ internal static class TestServices
 	public static IServiceCollection AddVikunjaTestServices(this IServiceCollection services)
 	{
 		services.AddVikunjaApi();
-		services.AddSingleton<TaskStore>();
+		services.AddSingleton<TaskStores>();
 		return services;
 	}
 }

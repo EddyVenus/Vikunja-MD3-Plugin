@@ -1,22 +1,26 @@
 using MacroDeck.Sdk.Logging;
 using MacroDeck.Ui.Runtime;
-using Microsoft.Extensions.Hosting;
 using Serilog;
 using VikunjaPlugin.Api;
 
 namespace VikunjaPlugin.Widgets;
 
-/// <summary>The open tasks every widget draws from, refreshed on a timer so tiles never call the API themselves.</summary>
-public sealed class TaskStore(VikunjaClient client, ILogger logger) : BackgroundService
+/// <summary>
+/// The open tasks of one source (every project, or one project or saved filter) that the widgets showing it draw from.
+/// <see cref="TaskStores"/> refreshes it on a timer, so tiles never call the API themselves.
+/// </summary>
+#pragma warning disable CA1001 // A SemaphoreSlim whose AvailableWaitHandle is never read holds no unmanaged resource, and disposing it while a dropped source still refreshes would throw.
+public sealed class TaskStore(VikunjaClient client, ILogger logger, long? projectId = null)
+#pragma warning restore CA1001
 {
 	internal const int MaxTasks = 200;
-
-	private static readonly TimeSpan _pollInterval = TimeSpan.FromMinutes(1);
 
 	private readonly ILogger _logger = logger.ForContext<TaskStore>();
 	private readonly FailureEpisodeTracker _failures = new();
 	private readonly SemaphoreSlim _gate = new(1, 1);
-	private readonly SemaphoreSlim _wake = new(0);
+
+	/// <summary>Raised with the id of a task this store marked done, so other sources showing it can drop it too.</summary>
+	internal event Action<long>? TaskCompleted;
 
 	public UiState<IReadOnlyList<VikunjaTask>> Tasks { get; } = new([]);
 
@@ -25,12 +29,22 @@ public sealed class TaskStore(VikunjaClient client, ILogger logger) : Background
 	/// <summary>The local date, moved on by each refresh, so rows that say "Today" or "Overdue" are redrawn when the day changes.</summary>
 	public UiState<DateOnly> Today { get; } = new(DateOnly.FromDateTime(DateTime.Now));
 
-	/// <summary>Drops what belongs to the previous credentials and asks the background loop for an immediate refresh.</summary>
+	/// <summary>Drops what belongs to the previous credentials; the owner schedules the next refresh.</summary>
 	public void Reset()
 	{
 		Tasks.Value = [];
 		Status.Value = StoreStatus.Loading;
-		_wake.Release();
+	}
+
+	/// <summary>Removes a task another source just marked done.</summary>
+	// shortcut: not taken under the gate, so a refresh of this store already in flight can show it until the next poll.
+	internal void Forget(long taskId)
+	{
+		var tasks = Tasks.Peek();
+		if (tasks.Any(task => task.Id == taskId))
+		{
+			Tasks.Value = tasks.Where(task => task.Id != taskId).ToList();
+		}
 	}
 
 	public async Task RefreshAsync(CancellationToken cancellationToken)
@@ -55,6 +69,7 @@ public sealed class TaskStore(VikunjaClient client, ILogger logger) : Background
 			if (await client.CompleteTaskAsync(taskId, cancellationToken))
 			{
 				Tasks.Value = Tasks.Peek().Where(task => task.Id != taskId).ToList();
+				TaskCompleted?.Invoke(taskId);
 				return;
 			}
 
@@ -66,21 +81,13 @@ public sealed class TaskStore(VikunjaClient client, ILogger logger) : Background
 		}
 	}
 
-	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-	{
-		while (!stoppingToken.IsCancellationRequested)
-		{
-			await RefreshAsync(stoppingToken);
-			await _wake.WaitAsync(_pollInterval, stoppingToken);
-		}
-	}
 
 	private async Task RefreshCoreAsync(CancellationToken cancellationToken)
 	{
 		Today.Value = DateOnly.FromDateTime(DateTime.Now);
 		try
 		{
-			var tasks = await client.GetOpenTasksAsync(MaxTasks, cancellationToken);
+			var tasks = await client.GetOpenTasksAsync(projectId, MaxTasks, cancellationToken);
 			// An unchanged list is not written back, so tiles are not patched every minute for nothing.
 			if (!tasks.SequenceEqual(Tasks.Peek()))
 			{
@@ -97,6 +104,12 @@ public sealed class TaskStore(VikunjaClient client, ILogger logger) : Background
 		{
 			Tasks.Value = [];
 			Status.Value = StoreStatus.NotConfigured;
+		}
+		catch (VikunjaException exception) when (exception.Reason == VikunjaFailure.SourceGone)
+		{
+			// Tasks of a deleted or unshared project would only mislead, so they are not kept as stale.
+			Tasks.Value = [];
+			Status.Value = StoreStatus.SourceGone;
 		}
 		catch (VikunjaException exception)
 		{

@@ -14,8 +14,8 @@ var builder = MacroDeckPlugin.CreatePlugin(args)
 	.RegisterIntegration<PluginIntegration>();
 
 builder.Services.AddVikunjaApi();
-builder.Services.AddSingleton<TaskStore>();
-builder.Services.AddHostedService(services => services.GetRequiredService<TaskStore>());
+builder.Services.AddSingleton<TaskStores>();
+builder.Services.AddHostedService(services => services.GetRequiredService<TaskStores>());
 
 var plugin = builder.Build();
 

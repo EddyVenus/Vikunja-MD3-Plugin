@@ -60,21 +60,28 @@ public sealed class PluginIntegrationTests
 
 	private static async Task<(PluginIntegration Plugin, string ReadOnlyType, string ChecklistType)> RegisteredPluginAsync()
 	{
-		var fake = new FakeVikunja();
-		var store = fake.CreateStore(out var credentials);
-		var plugin = new PluginIntegration(new VikunjaClient(new HttpClient(fake), credentials), credentials, store, Serilog.Core.Logger.None);
+		var (plugin, _) = Plugin();
 		var context = new FakeWidgetTypeProviderContext();
 		await plugin.InitializeAsync(context);
 		return (plugin, context.WidgetTypes.Keys.First(key => key.EndsWith(PluginIntegration.ReadOnlyWidgetId, StringComparison.Ordinal)),
 			context.WidgetTypes.Keys.First(key => key.EndsWith(PluginIntegration.ChecklistWidgetId, StringComparison.Ordinal)));
 	}
 
-	private static UiSessionRequest Request(string kind, string widgetType, bool sample = false)
+	internal static (PluginIntegration Plugin, TaskStores Stores) Plugin()
+	{
+		var fake = new FakeVikunja();
+		fake.CreateStore(out var credentials);
+		var client = new VikunjaClient(new HttpClient(fake), credentials);
+		var stores = new TaskStores(client, Serilog.Core.Logger.None);
+		return (new PluginIntegration(client, credentials, stores, Serilog.Core.Logger.None), stores);
+	}
+
+	internal static UiSessionRequest Request(string kind, string widgetType, bool sample = false, object? data = null)
 	{
 		var attributes = new Dictionary<string, JsonElement>
 		{
 			[UiWidgetSurfaceAttributes.WidgetType] = JsonSerializer.SerializeToElement(widgetType),
-			[UiWidgetSurfaceAttributes.Data] = JsonSerializer.SerializeToElement(new { }),
+			[UiWidgetSurfaceAttributes.Data] = JsonSerializer.SerializeToElement(data ?? new { }),
 		};
 		if (sample)
 		{
@@ -149,7 +156,7 @@ public sealed class PluginIntegrationTests
 	{
 		using var document = JsonDocument.Parse("""{"fontSize":130,"cardSize":80,"squareDisplay":"counter"}""");
 
-		var host = UiTestHost.Render(TasksConfigView.Build(document.RootElement));
+		var host = UiTestHost.Render(TasksConfigView.Build(document.RootElement, new VikunjaClient(new HttpClient(new FakeVikunja()), new VikunjaCredentials())));
 
 		var description = host.Describe();
 		Assert.That(description, Does.Contain("130"));
@@ -187,6 +194,22 @@ public sealed class LocalizationTests
 		{
 			Assert.That(Strings.LocalizationCatalog.TryGetTemplate("en", key, out var text), Is.True);
 			Assert.That(text, Is.Not.Empty);
+		}
+	}
+
+	[Test]
+	public void Spanish_translates_every_key_and_keeps_its_placeholders()
+	{
+		Assert.That(Strings.LocalizationCatalog.Cultures, Does.Contain("es"));
+		foreach (var key in Strings.LocalizationCatalog.KeysOf("en"))
+		{
+			Assert.That(Strings.LocalizationCatalog.TryGetTemplate("es", key, out var spanish), Is.True, key);
+			Strings.LocalizationCatalog.TryGetTemplate("en", key, out var english);
+			Assert.That(spanish, Is.Not.EqualTo(english).Or.Length.LessThan(6), key);
+			foreach (System.Text.RegularExpressions.Match placeholder in System.Text.RegularExpressions.Regex.Matches(english!, @"\{\w+\}"))
+			{
+				Assert.That(spanish, Does.Contain(placeholder.Value), key);
+			}
 		}
 	}
 }

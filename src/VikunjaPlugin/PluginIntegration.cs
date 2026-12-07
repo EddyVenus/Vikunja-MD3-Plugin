@@ -18,22 +18,22 @@ public sealed class PluginIntegration : IPluginIntegration, IConfigFlowProvider,
 	internal const string ReadOnlyWidgetId = "tasks-readonly";
 	internal const string ChecklistWidgetId = "tasks-checklist";
 
-	private const string WidgetSchema = """{"type":"object","properties":{"fontSize":{"type":"integer","minimum":50,"maximum":200},"cardSize":{"type":"integer","minimum":50,"maximum":200},"squareDisplay":{"type":"string","enum":["list","counter"]}}}""";
+	private const string WidgetSchema = """{"type":"object","properties":{"source":{"type":"string"},"order":{"type":"string","enum":["due","priority"]},"fontSize":{"type":"integer","minimum":50,"maximum":200},"cardSize":{"type":"integer","minimum":50,"maximum":200},"squareDisplay":{"type":"string","enum":["list","counter"]}}}""";
 	private const string WidgetDefaultData = "{}";
 
 	private readonly VikunjaClient _client;
 	private readonly VikunjaCredentials _credentials;
-	private readonly TaskStore _store;
+	private readonly TaskStores _stores;
 	private readonly ILogger _logger;
 
 	private string? _readOnlyType;
 	private string? _checklistType;
 
-	public PluginIntegration(VikunjaClient client, VikunjaCredentials credentials, TaskStore store, ILogger logger)
+	public PluginIntegration(VikunjaClient client, VikunjaCredentials credentials, TaskStores stores, ILogger logger)
 	{
 		_client = client;
 		_credentials = credentials;
-		_store = store;
+		_stores = stores;
 		_logger = logger.ForContext<PluginIntegration>();
 	}
 
@@ -69,8 +69,8 @@ public sealed class PluginIntegration : IPluginIntegration, IConfigFlowProvider,
 			_credentials.Apply(serverUrl is null ? null : VikunjaConfigFlow.ToApiAddress(serverUrl), token);
 		}
 
-		// The store's loop does the network call, so initialization never waits on Vikunja.
-		_store.Reset();
+		// The stores' loop does the network call, so initialization never waits on Vikunja.
+		_stores.Reset();
 	}
 
 	public Task ShutdownAsync()
@@ -132,11 +132,12 @@ public sealed class PluginIntegration : IPluginIntegration, IConfigFlowProvider,
 		attributes.TryGetValue(dataKey, out var data);
 		if (isConfig)
 		{
-			return Task.FromResult<IUiSession?>(new ViewSession(new UiView(surface, TasksConfigView.Build(data))));
+			return Task.FromResult<IUiSession?>(new ViewSession(new UiView(surface, TasksConfigView.Build(data, _client))));
 		}
 
 		// The editor preview never writes to Vikunja, whatever the widget type.
 		var checkable = widgetType == _checklistType && surface.Kind == UiSurfaceKinds.Widget;
-		return Task.FromResult<IUiSession?>(new TasksSession(surface, _store, WidgetSettings.Read(data), checkable));
+		var lease = _stores.Acquire(TaskSource.Read(data));
+		return Task.FromResult<IUiSession?>(new TasksSession(surface, lease.Store, WidgetSettings.Read(data), checkable, lease));
 	}
 }

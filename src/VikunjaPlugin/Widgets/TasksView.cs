@@ -75,6 +75,7 @@ internal static class TasksView
 				Message("unavailable", store, StoreStatus.Unavailable, Strings.Widgets.Unavailable(), layout),
 				Message("unauthorized", store, StoreStatus.Unauthorized, Strings.Errors.Unauthorized(), layout),
 				Message("outdated", store, StoreStatus.Outdated, Strings.Errors.Outdated(VikunjaClient.MinimumVersion.ToString()), layout),
+				Message("source-gone", store, StoreStatus.SourceGone, Strings.Errors.SourceGone(), layout),
 				new UiResponsive
 				{
 					Key = "list",
@@ -109,8 +110,8 @@ internal static class TasksView
 			Key = "rows",
 			Items = UiValue.From<IReadOnlyList<VikunjaTask>>(() =>
 			{
-				var tasks = store.Tasks.Value;
-				_ = store.Today.Value; // read so the rows are drawn again when the day changes
+				var today = store.Today.Value; // read so the rows are drawn again when the day changes
+				var tasks = layout.ByPriority ? TaskLabels.ByPriority(store.Tasks.Value, today) : store.Tasks.Value;
 				return tasks.Skip(CurrentPage(page.Value, tasks.Count, count) * count).Take(count).ToList();
 			}),
 			// The day is part of the key, so a new day gives new rows with fresh "Today" and "Overdue" labels.
@@ -386,6 +387,8 @@ internal static class TasksView
 	internal sealed class RowLayout(WidgetSettings settings, bool pressable)
 	{
 		public double TextSize { get; } = BaseTextSize * settings.FontScale;
+
+		public bool ByPriority { get; } = settings.ByPriority;
 
 		public double HeaderSize { get; } = BaseTextSize * 0.75 * settings.FontScale;
 

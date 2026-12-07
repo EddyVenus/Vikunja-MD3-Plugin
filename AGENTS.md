@@ -20,7 +20,8 @@ src/VikunjaPlugin/
   PluginIntegration.cs   config flow, the two widget types and the UI provider
   Api/                   typed Vikunja client, credentials holder, failure type
   ConfigFlow/            instance address and API token step
-  Widgets/               TaskStore (polling), TasksView (the tile tree), TasksSession
+  Widgets/               TaskStores (one polled TaskStore per source in use), TaskSource, TasksView (the tile
+                         tree), TasksSession, TasksConfigView (settings and the source picker)
   Localization/Strings.resx   default-culture strings; Strings.<tag>.resx per language
   Assets/icon.svg        the icon the manifest declares
 tests/VikunjaPlugin.Tests/
@@ -309,9 +310,9 @@ dotnet test
 ```
 
 The `Live` test category runs against a real Vikunja and is skipped locally. CI's `live` job starts the Vikunja
-image, seeds it with `.github/scripts/seed-vikunja.sh` (a user, a task and a token with only the documented
-permissions) and runs them. Its matrix must hold `VikunjaClient.MinimumVersion` and `latest`: when the minimum moves,
-change both together, and when the documented token permissions change, change the seed script too.
+image, seeds it with `.github/scripts/seed-vikunja.sh` (a user, a project, a task, a saved filter, a token with the
+minimum permissions and one with the recommended permissions) and runs them. Its matrix must hold `VikunjaClient.MinimumVersion` and `latest`: when the minimum moves,
+change both together, and when the minimum or recommended token permissions change, change the seed script too.
 
 For an interactive verification, start the installed Macro Deck desktop app and debug the plugin with
 the **Macro Deck - Real Host** `.NET` launch profile. Keep the profile secret-free; supply a first-run
